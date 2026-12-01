@@ -12,6 +12,6 @@ nixpath="$(dirname $nixbin)"
 export PATH="$nixpath":${PATH}
 
 exec ai-jail --env PATH --env NIXPKGS_ALLOW_UNFREE \
-  --network --map ~/.claude.json --map ~/.claude --map /nix/store \
-  --map "$nixpath" --map ~/.config/nixpkgs-pin -- \
+  --network --rw-map ~/.claude.json --rw-map ~/.claude --map /nix/store \
+  --map "$nixpath" --map ~/.config/nixpkgs-pin --network -- \
   nix shell --impure "$FLAKE#legacyPackages.x86_64-linux.claude-code" --command claude "$@"
