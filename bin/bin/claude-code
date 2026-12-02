@@ -2,16 +2,44 @@
 
 set -euo pipefail
 
-NIXPKGS_ALLOW_UNFREE=1
-export NIXPKGS_ALLOW_UNFREE
-
+export NIXPKGS_ALLOW_UNFREE=1
 FLAKE="$HOME/.config/nixpkgs-pin"
 
-nixbin="$(readlink $(which nix))"
-nixpath="$(dirname $nixbin)"
-export PATH="$nixpath":${PATH}
+nixbin="$(readlink -f "$(command -v nix)")"
+nixpath="$(dirname "$nixbin")"
+export PATH="$nixpath:$PATH"
 
-exec ai-jail --env PATH --env NIXPKGS_ALLOW_UNFREE \
-  --network --rw-map ~/.claude.json --rw-map ~/.claude --map /nix/store \
-  --map "$nixpath" --map ~/.config/nixpkgs-pin --network -- \
-  nix shell --impure "$FLAKE#legacyPackages.x86_64-linux.claude-code" --command claude "$@"
+exec ai-jail \
+  --env PATH \
+  --env NIXPKGS_ALLOW_UNFREE \
+  --network \
+  --rw-map "$HOME/.claude.json" \
+  --rw-map "$HOME/.claude" \
+  --map /nix/store \
+  --map /run/current-system \
+  --map "$FLAKE" \
+  -- \
+  nix shell --impure \
+    "$FLAKE#legacyPackages.x86_64-linux.claude-code" \
+    "$FLAKE#legacyPackages.x86_64-linux.bashInteractive" \
+    "$FLAKE#legacyPackages.x86_64-linux.coreutils" \
+    "$FLAKE#legacyPackages.x86_64-linux.ripgrep" \
+    --command bash -c '
+      export SHELL="$(command -v bash)"
+      exec claude "$@"
+    ' bash "$@"
+
+
+# NIXPKGS_ALLOW_UNFREE=1
+# export NIXPKGS_ALLOW_UNFREE
+
+# FLAKE="$HOME/.config/nixpkgs-pin"
+
+# nixbin="$(readlink $(which nix))"
+# nixpath="$(dirname $nixbin)"
+# export PATH="$nixpath":${PATH}
+
+# exec ai-jail --env PATH --env NIXPKGS_ALLOW_UNFREE \
+#   --network --rw-map "~/.claude.json" --rw-map "~/.claude" --map /nix/store \
+#   --map "$nixpath" --map ~/.config/nixpkgs-pin -- \
+#   nix shell --impure "$FLAKE#legacyPackages.x86_64-linux.claude-code" --command claude "$@"
