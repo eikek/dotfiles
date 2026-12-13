@@ -1,8 +1,30 @@
-#!/usr/bin/env -S env NIXPKGS_ALLOW_UNFREE=1 nix
-#! nix develop --impure --expr ``(let cwd = builtins.getEnv "PWD"; home = builtins.getEnv "HOME"; pin = (builtins.getFlake "path:${home}/.dotfiles/nixpkgs-pin/.config/nixpkgs-pin").inputs.nixpkgs; aiJail = builtins.getFlake "github:akitaonrails/ai-jail/v3.5.0"; flake = builtins.getFlake "git+file:${cwd}"; system = builtins.currentSystem; pkgs = import pin { inherit system; config.allowUnfree = true; }; in pkgs.mkShell { inputsFrom = [ flake.devShells.${system}.default ]; packages = [ pkgs.git pkgs.bash pkgs.which pkgs.pi-coding-agent pkgs.eza aiJail.packages.${system}.default ]; })`` --command bash
+#!/usr/bin/env bash
 
-# nix develop creates a new tempdir but inside ai-jail it is /tmp
-export TMPDIR=/tmp
+set -euo pipefail
 
+export NIXPKGS_ALLOW_UNFREE=1
+FLAKE="$HOME/.config/nixpkgs-pin"
 
-ai-jail --worktree --rw-map ~/.pi --rw-map ~/.keys --network pi "$@"
+nixbin="$(readlink -f "$(command -v nix)")"
+nixpath="$(dirname "$nixbin")"
+export PATH="$nixpath:$PATH"
+
+exec ai-jail \
+  --env PATH \
+  --network \
+  --rw-map "$HOME/.pi/" \
+  --map "$HOME/.keys" \
+  --map /nix/store \
+  --map /run/current-system \
+  --rw-map "$(pwd)" \
+  --map "$FLAKE" \
+  -- \
+  nix shell --impure \
+    "$FLAKE#legacyPackages.x86_64-linux.pi-coding-agent" \
+    "$FLAKE#legacyPackages.x86_64-linux.bashInteractive" \
+    "$FLAKE#legacyPackages.x86_64-linux.coreutils" \
+    "$FLAKE#legacyPackages.x86_64-linux.ripgrep" \
+    --command bash -c '
+      export SHELL="$(command -v bash)"
+      exec pi "$@"
+    ' bash "$@"

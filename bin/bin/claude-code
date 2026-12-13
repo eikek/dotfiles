@@ -16,7 +16,7 @@ exec ai-jail \
   --rw-map "$HOME/.claude.json" \
   --rw-map "$HOME/.claude" \
   --map /nix/store \
-  --map /run/current-system \
+  --map /run \
   --map "$FLAKE" \
   -- \
   nix shell --impure \
